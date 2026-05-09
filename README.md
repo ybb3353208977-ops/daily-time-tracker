@@ -1,5 +1,3 @@
-# daily-time-tracker
-A local daily time tracker built with HTML, CSS and JavaScript.
 # Daily Time Tracker
 
 一个基于 HTML、CSS 和 JavaScript 实现的本地时间追踪工具。
