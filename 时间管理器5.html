@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>时间追踪器</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* 重置和基础样式 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            line-height: 1.5;
+            min-height: 100vh;
+            position: relative;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        
+        /* 安全区域容器 */
+        .safe-container {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background: white;
+            position: relative;
+            overflow-x: hidden;
+        }
+        
+        /* 顶部导航栏 */
+        .top-nav {
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+            color: white;
+            padding: 15px 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 60px;
+        }
+        
+        .nav-left, .nav-right {
+            flex: 0 0 60px;
+        }
+        
+        .nav-title {
+            text-align: center;
+            flex: 1;
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+        
+        .nav-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            color: white;
+            font-size: 1.1rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        
+        .nav-btn:active {
+            transform: scale(0.9);
+            background: rgba(255,255,255,0.3);
+        }
+        
+        /* 主内容区域 - 绝对不遮挡 */
+        .main-content {
+            flex: 1;
+            padding: 20px 15px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding-bottom: 80px; /* 为底部控制栏留空间 */
+        }
+        
+        /* 日期选择器 */
+        .date-picker {
+            background: #f8fafc;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        
+        .date-btn {
+            background: #f0f5ff;
+            border: none;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            color: #4a6cf7;
+            font-size: 1rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        
+        .date-btn:active {
+            transform: scale(0.9);
+        }
+        
+        .date-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+        
+        .current-date {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #2c3e50;
+            text-align: center;
+            flex: 1;
+        }
+        
+        /* 计时器区域 */
+        .timer-section {
+            background: white;
+            border-radius: 20px;
+            padding: 25px 20px;
+            margin-bottom: 25px;
+            text-align: center;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+            border: 1px solid rgba(0,0,0,0.03);
+        }
+        
+        .timer-header {
+            font-size: 1.1rem;
+            color: #64748b;
+            margin-bottom: 10px;
+        }
+        
+        .current-activity {
+            font-size: 1.2rem;
+            color: #4a6cf7;
+            font-weight: 600;
+            margin-bottom: 5px;
+            min-height: 24px;
+        }
+        
+        .timer-display {
+            font-size: 3.5rem;
+            font-weight: 700;
+            color: #2c3e50;
+            font-family: 'SF Mono', 'Courier New', monospace;
+            margin: 15px 0;
+            letter-spacing: 1px;
+        }
+        
+        .timer-status {
+            color: #94a3b8;
+            font-size: 0.9rem;
+        }
+        
+        /* 活动网格 */
+        .activities-section {
+            margin-bottom: 25px;
+        }
+        
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-left: 5px;
+        }
+        
+        .activities-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+        
+        @media (min-width: 400px) {
+            .activities-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+        
+        .activity-card {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 20px 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: 2px solid transparent;
+            user-select: none;
+            position: relative;
+            min-height: 130px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .activity-card:active {
+            transform: scale(0.97);
+        }
+        
+        .activity-card.active {
+            background: linear-gradient(135deg, #4a6cf7 0%, #3a5ce5 100%);
+            color: white;
+            box-shadow: 0 5px 15px rgba(74, 108, 247, 0.3);
+        }
+        
+        .activity-card.tracking {
+            animation: pulse 1.5s infinite;
+            border-color: #10b981;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+            70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+        
+        .activity-icon {
+            font-size: 2.2rem;
+            margin-bottom: 10px;
+        }
+        
+        .activity-name {
+            font-weight: 600;
+            font-size: 1rem;
+            margin-bottom: 8px;
+        }
+        
+        .activity-time {
+            font-family: 'SF Mono', 'Courier New', monospace;
+            font-size: 0.9rem;
+            color: #64748b;
+            font-weight: 600;
+        }
+        
+        .activity-card.active .activity-time {
+            color: rgba(255, 255, 255, 0.9);
+        }
+        
+        /* 今日统计 */
+        .stats-section {
+            background: white;
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+        }
+        
+        .stats-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .stats-actions {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .action-btn {
+            background: #f0f5ff;
+            border: none;
+            color: #4a6cf7;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .action-btn:active {
+            transform: scale(0.95);
+        }
+        
+        .action-btn.reset {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+        
+        .stats-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 16px;
+            background: #f8fafc;
+            border-radius: 12px;
+            border-left: 4px solid #4a6cf7;
+        }
+        
+        .stat-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .stat-name {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        
+        .stat-time {
+            font-family: 'SF Mono', 'Courier New', monospace;
+            font-weight: 700;
+            color: #4a6cf7;
+            font-size: 1rem;
+        }
+        
+        /* 底部控制栏 - 固定在安全区域内 */
+        .control-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: white;
+            padding: 15px 20px;
+            display: flex;
+            gap: 12px;
+            box-shadow: 0 -5px 20px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+            border-top: 1px solid #f0f0f0;
+            padding-bottom: calc(15px + env(safe-area-inset-bottom));
+        }
+        
+        .control-btn {
+            flex: 1;
+            padding: 16px 10px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            touch-action: manipulation;
+        }
+        
+        .control-btn:active {
+            transform: scale(0.96);
+        }
+        
+        .control-btn:disabled {
+            opacity: 0.5;
+            transform: none !important;
+        }
+        
+        .start-btn {
+            background: linear-gradient(135deg, #10b981 0%, #0da271 100%);
+            color: white;
+        }
+        
+        .pause-btn {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: white;
+        }
+        
+        .stop-btn {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+        }
+        
+        /* 空状态 */
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #94a3b8;
+        }
+        
+        .empty-icon {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            opacity: 0.5;
+        }
+        
+        /* 弹窗 */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            padding: 20px;
+        }
+        
+        .modal-content {
+            background: white;
+            padding: 30px 25px;
+            border-radius: 20px;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            animation: slideUp 0.3s ease;
+        }
+        
+        @keyframes slideUp {
+            from {
+                transform: translateY(30px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+        
+        .modal-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 20px;
+            color: #2c3e50;
+            text-align: center;
+        }
+        
+        .modal-input {
+            width: 100%;
+            padding: 16px 20px;
+            border: 2px solid #f0f0f0;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            margin-bottom: 25px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        
+        .modal-input:focus {
+            border-color: #4a6cf7;
+        }
+        
+        .modal-buttons {
+            display: flex;
+            gap: 15px;
+        }
+        
+        .modal-btn {
+            flex: 1;
+            padding: 16px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .modal-btn:active {
+            transform: scale(0.98);
+        }
+        
+        .cancel-btn {
+            background: #f1f5f9;
+            color: #64748b;
+        }
+        
+        .confirm-btn {
+            background: #4a6cf7;
+            color: white;
+        }
+        
+        /* 设置菜单 */
+        .settings-menu {
+            position: fixed;
+            top: 0;
+            right: -300px;
+            width: 280px;
+            height: 100%;
+            background: white;
+            box-shadow: -5px 0 20px rgba(0,0,0,0.1);
+            z-index: 1500;
+            transition: right 0.3s ease;
+            padding-top: 80px;
+            overflow-y: auto;
+        }
+        
+        .settings-menu.open {
+            right: 0;
+        }
+        
+        .settings-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.3);
+            z-index: 1499;
+        }
+        
+        .settings-overlay.show {
+            display: block;
+        }
+        
+        .settings-item {
+            padding: 20px;
+            border-bottom: 1px solid #f0f0f0;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .settings-item:active {
+            background: #f8fafc;
+        }
+        
+        /* 滚动条优化 */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 2px;
+        }
+        
+        /* 防止长按菜单 */
+        * {
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            -khtml-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+        
+        input, textarea {
+            user-select: text;
+        }
+    </style>
+</head>
+<body>
+    <!-- 安全区域容器 -->
+    <div class="safe-container">
+        <!-- 顶部导航栏 -->
+        <div class="top-nav">
+            <button class="nav-btn" id="menuBtn">
+                <i class="fas fa-bars"></i>
+            </button>
+            <div class="nav-title">时间追踪器</div>
+            <button class="nav-btn" id="addBtn">
+                <i class="fas fa-plus"></i>
+            </button>
+        </div>
+        
+        <!-- 主内容区域 -->
+        <div class="main-content" id="mainContent">
+            <!-- 日期选择器 -->
+            <div class="date-picker">
+                <button class="date-btn" id="prevDateBtn">
+                    <i class="fas fa-chevron-left"></i>
+                </button>
+                <div class="current-date" id="currentDate">
+                    <!-- 日期将动态显示 -->
+                </div>
+                <button class="date-btn" id="todayBtn" title="回到今天">
+                    <i class="fas fa-calendar-day"></i>
+                </button>
+                <button class="date-btn" id="nextDateBtn">
+                    <i class="fas fa-chevron-right"></i>
+                </button>
+            </div>
+            
+            <!-- 计时器区域 -->
+            <div class="timer-section">
+                <div class="timer-header">当前活动</div>
+                <div class="current-activity" id="currentActivity">
+                    请选择活动
+                </div>
+                <div class="timer-display" id="timerDisplay">
+                    00:00:00
+                </div>
+                <div class="timer-status" id="timerStatus">
+                    已停止
+                </div>
+            </div>
+            
+            <!-- 活动网格 -->
+            <div class="activities-section">
+                <div class="section-title">
+                    <span><i class="fas fa-list"></i> 活动列表</span>
+                </div>
+                <div class="activities-grid" id="activitiesGrid">
+                    <!-- 活动卡片动态生成 -->
+                </div>
+            </div>
+            
+            <!-- 今日统计 -->
+            <div class="stats-section">
+                <div class="stats-header">
+                    <div class="section-title">
+                        <i class="fas fa-chart-bar"></i> 今日统计
+                    </div>
+                    <div class="stats-actions">
+                        <button class="action-btn reset" id="resetDayBtn">
+                            重置本日
+                        </button>
+                        <button class="action-btn" id="exportBtn">
+                            导出数据
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="stats-list" id="statsList">
+                    <!-- 统计数据动态生成 -->
+                </div>
+            </div>
+        </div>
+        
+        <!-- 底部控制栏 -->
+        <div class="control-bar">
+            <button class="control-btn start-btn" id="startBtn">
+                <i class="fas fa-play"></i>
+                <span style="font-size: 0.9rem;">开始</span>
+            </button>
+            <button class="control-btn pause-btn" id="pauseBtn" disabled>
+                <i class="fas fa-pause"></i>
+                <span style="font-size: 0.9rem;">暂停</span>
+            </button>
+            <button class="control-btn stop-btn" id="stopBtn" disabled>
+                <i class="fas fa-stop"></i>
+                <span style="font-size: 0.9rem;">停止</span>
+            </button>
+        </div>
+    </div>
+    
+    <!-- 添加活动弹窗 -->
+    <div class="modal-overlay" id="addModal">
+        <div class="modal-content">
+            <div class="modal-title">添加新活动</div>
+            <input type="text" class="modal-input" id="activityNameInput" 
+                   placeholder="输入活动名称" autofocus>
+            <div class="modal-buttons">
+                <button class="modal-btn cancel-btn" id="cancelBtn">取消</button>
+                <button class="modal-btn confirm-btn" id="confirmBtn">添加</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 设置菜单 -->
+    <div class="settings-overlay" id="settingsOverlay"></div>
+    <div class="settings-menu" id="settingsMenu">
+        <div class="settings-item" id="resetAllBtn">
+            <i class="fas fa-redo" style="color: #dc2626; margin-right: 10px;"></i>
+            重置所有数据
+        </div>
+        <div class="settings-item" id="backupBtn">
+            <i class="fas fa-download" style="color: #4a6cf7; margin-right: 10px;"></i>
+            备份数据
+        </div>
+        <div class="settings-item" id="restoreBtn">
+            <i class="fas fa-upload" style="color: #10b981; margin-right: 10px;"></i>
+            恢复数据
+        </div>
+        <div class="settings-item" id="clearHistoryBtn">
+            <i class="fas fa-trash" style="color: #f59e0b; margin-right: 10px;"></i>
+            清除30天前记录
+        </div>
+    </div>
+
+    <script>
+        // 时间追踪器应用
+        class TimeTrackerApp {
+            constructor() {
+                // 默认活动
+                this.defaultActivities = [
+                    { name: "学习", icon: "📚", color: "#4a6cf7" },
+                    { name: "工作", icon: "💼", color: "#10b981" },
+                    { name: "休息", icon: "☕", color: "#f59e0b" },
+                    { name: "锻炼", icon: "🏃", color: "#ef4444" },
+                    { name: "娱乐", icon: "🎮", color: "#8b5cf6" },
+                    { name: "杂事", icon: "🛒", color: "#06b6d4" }
+                ];
+                
+                // 状态
+                this.state = {
+                    currentDate: this.getTodayDate(), // 初始为今天
+                    activities: [],
+                    currentActivity: null,
+                    timerRunning: false,
+                    startTime: null,
+                    elapsedTime: 0,
+                    timerInterval: null
+                };
+                
+                // 日期自动更新定时器
+                this.dateUpdateInterval = null;
+                
+                this.init();
+            }
+            
+            init() {
+                // 确保初始日期是今天
+                this.state.currentDate = this.getTodayDate();
+                this.loadData();
+                this.setupEventListeners();
+                this.setupDateAutoUpdate(); // 设置日期自动更新
+                this.render();
+            }
+            
+            // 获取今天日期（本地时间）
+            getTodayDate() {
+                const now = new Date();
+                const year = now.getFullYear();
+                const month = String(now.getMonth() + 1).padStart(2, '0');
+                const day = String(now.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            }
+            
+            // 格式化日期显示
+            formatDateDisplay(dateStr) {
+                const date = new Date(dateStr);
+                const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' };
+                return date.toLocaleDateString('zh-CN', options);
+            }
+            
+            // 设置日期自动更新
+            setupDateAutoUpdate() {
+                // 清除现有的定时器
+                if (this.dateUpdateInterval) {
+                    clearInterval(this.dateUpdateInterval);
+                }
+                
+                // 每分钟检查一次是否需要更新日期
+                this.dateUpdateInterval = setInterval(() => {
+                    this.checkAndUpdateDate();
+                }, 60000); // 每分钟检查一次
+                
+                console.log('日期自动更新已启动，每分钟检查一次');
+            }
+            
+            // 检查并更新日期
+            checkAndUpdateDate() {
+                const today = this.getTodayDate();
+                
+                // 如果当前显示的日期不是今天，自动更新到今天
+                if (this.state.currentDate !== today) {
+                    console.log('检测到日期变化，自动更新到当天');
+                    
+                    // 停止当前计时
+                    if (this.state.timerRunning) {
+                        this.stopTimer();
+                    }
+                    
+                    // 更新日期
+                    this.state.currentDate = today;
+                    this.updateCurrentDateTimes();
+                    
+                    // 重新渲染界面
+                    this.render();
+                    
+                    // 显示通知
+                    this.showDateChangeNotification();
+                }
+            }
+            
+            // 显示日期变化通知
+            showDateChangeNotification() {
+                const notification = document.createElement('div');
+                notification.style.cssText = `
+                    position: fixed;
+                    top: 80px;
+                    left: 50%;
+                    transform: translateX(-50%);
+                    background: #4a6cf7;
+                    color: white;
+                    padding: 10px 20px;
+                    border-radius: 8px;
+                    box-shadow: 0 4px 12px rgba(74, 108, 247, 0.3);
+                    z-index: 9999;
+                    animation: slideDown 0.3s ease;
+                `;
+                
+                const style = document.createElement('style');
+                style.textContent = `
+                    @keyframes slideDown {
+                        from { top: 60px; opacity: 0; }
+                        to { top: 80px; opacity: 1; }
+                    }
+                `;
+                document.head.appendChild(style);
+                
+                notification.textContent = `已自动切换到 ${this.formatDateDisplay(this.state.currentDate)}`;
+                document.body.appendChild(notification);
+                
+                // 3秒后移除通知
+                setTimeout(() => {
+                    notification.style.opacity = '0';
+                    notification.style.transition = 'opacity 0.3s';
+                    setTimeout(() => {
+                        if (notification.parentNode) {
+                            notification.parentNode.removeChild(notification);
+                        }
+                        if (style.parentNode) {
+                            style.parentNode.removeChild(style);
+                        }
+                    }, 300);
+                }, 3000);
+            }
+            
+            // 加载数据
+            loadData() {
+                const saved = localStorage.getItem('timeTrackerData');
+                
+                // 初始化活动
+                this.state.activities = this.defaultActivities.map(activity => ({
+                    ...activity,
+                    totalTime: 0,
+                    dailyTime: {} // 按日期存储时间
+                }));
+                
+                if (saved) {
+                    try {
+                        const data = JSON.parse(saved);
+                        
+                        // 加载自定义活动
+                        if (data.customActivities) {
+                            data.customActivities.forEach(savedActivity => {
+                                if (!this.state.activities.some(a => a.name === savedActivity.name)) {
+                                    this.state.activities.push({
+                                        ...savedActivity,
+                                        totalTime: 0,
+                                        dailyTime: {}
+                                    });
+                                }
+                            });
+                        }
+                        
+                        // 加载时间数据
+                        if (data.timeData) {
+                            this.state.activities.forEach(activity => {
+                                if (data.timeData[activity.name]) {
+                                    activity.dailyTime = data.timeData[activity.name];
+                                    
+                                    // 计算总时间
+                                    activity.totalTime = Object.values(activity.dailyTime).reduce((sum, time) => sum + time, 0);
+                                }
+                            });
+                        }
+                        
+                    } catch (e) {
+                        console.error('加载数据失败:', e);
+                    }
+                }
+                
+                // 更新当前日期的活动时间
+                this.updateCurrentDateTimes();
+            }
+            
+            // 更新当前日期的活动时间
+            updateCurrentDateTimes() {
+                this.state.activities.forEach(activity => {
+                    if (!activity.dailyTime[this.state.currentDate]) {
+                        activity.dailyTime[this.state.currentDate] = 0;
+                    }
+                });
+            }
+            
+            // 保存数据
+            saveData() {
+                const data = {
+                    customActivities: this.state.activities
+                        .filter(a => !this.defaultActivities.some(d => d.name === a.name))
+                        .map(a => ({ name: a.name, icon: a.icon, color: a.color })),
+                    timeData: {}
+                };
+                
+                // 保存所有活动的时间数据
+                this.state.activities.forEach(activity => {
+                    data.timeData[activity.name] = activity.dailyTime;
+                });
+                
+                localStorage.setItem('timeTrackerData', JSON.stringify(data));
+            }
+            
+            // 事件监听
+            setupEventListeners() {
+                // 控制按钮
+                document.getElementById('startBtn').addEventListener('click', () => this.startTimer());
+                document.getElementById('pauseBtn').addEventListener('click', () => this.pauseTimer());
+                document.getElementById('stopBtn').addEventListener('click', () => this.stopTimer());
+                
+                // 日期导航
+                document.getElementById('prevDateBtn').addEventListener('click', () => this.changeDate(-1));
+                document.getElementById('nextDateBtn').addEventListener('click', () => this.changeDate(1));
+                document.getElementById('todayBtn').addEventListener('click', () => this.jumpToToday());
+                
+                // 添加活动
+                document.getElementById('addBtn').addEventListener('click', () => this.showAddModal());
+                document.getElementById('cancelBtn').addEventListener('click', () => this.hideAddModal());
+                document.getElementById('confirmBtn').addEventListener('click', () => this.addActivity());
+                document.getElementById('activityNameInput').addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') this.addActivity();
+                });
+                
+                // 重置和导出
+                document.getElementById('resetDayBtn').addEventListener('click', () => this.resetCurrentDay());
+                document.getElementById('exportBtn').addEventListener('click', () => this.exportData());
+                
+                // 设置菜单
+                document.getElementById('menuBtn').addEventListener('click', () => this.toggleSettingsMenu());
+                document.getElementById('settingsOverlay').addEventListener('click', () => this.toggleSettingsMenu());
+                document.getElementById('resetAllBtn').addEventListener('click', () => this.resetAllData());
+                document.getElementById('backupBtn').addEventListener('click', () => this.backupData());
+                document.getElementById('restoreBtn').addEventListener('click', () => this.restoreData());
+                document.getElementById('clearHistoryBtn').addEventListener('click', () => this.clearOldData());
+                
+                // 页面可见性变化监听
+                document.addEventListener('visibilitychange', () => {
+                    if (!document.hidden) {
+                        console.log('页面重新可见，检查日期更新');
+                        this.checkAndUpdateDate();
+                    }
+                });
+                
+                // 触摸事件优化
+                this.setupTouchEvents();
+            }
+            
+            setupTouchEvents() {
+                // 活动卡片点击事件
+                document.getElementById('activitiesGrid').addEventListener('click', (e) => {
+                    const card = e.target.closest('.activity-card');
+                    if (card) {
+                        const activityName = card.dataset.name;
+                        const activity = this.state.activities.find(a => a.name === activityName);
+                        if (activity) {
+                            this.selectActivity(activity);
+                        }
+                    }
+                });
+                
+                // 防止弹窗背景滚动
+                document.getElementById('addModal').addEventListener('touchmove', (e) => {
+                    e.preventDefault();
+                }, { passive: false });
+            }
+            
+            // 渲染界面
+            render() {
+                this.updateDateDisplay();
+                this.renderActivities();
+                this.renderStats();
+                this.updateTimerDisplay();
+                this.updateUI();
+            }
+            
+            updateDateDisplay() {
+                const today = this.getTodayDate();
+                const dateDisplay = document.getElementById('currentDate');
+                const todayBtn = document.getElementById('todayBtn');
+                const nextDateBtn = document.getElementById('nextDateBtn');
+                
+                // 更新日期显示
+                dateDisplay.textContent = this.formatDateDisplay(this.state.currentDate);
+                
+                // 如果当前日期是今天，高亮显示
+                if (this.state.currentDate === today) {
+                    dateDisplay.style.color = '#4a6cf7';
+                    dateDisplay.style.fontWeight = '700';
+                    todayBtn.style.opacity = '0.5';
+                    todayBtn.style.cursor = 'default';
+                    todayBtn.disabled = true;
+                } else {
+                    dateDisplay.style.color = '#2c3e50';
+                    dateDisplay.style.fontWeight = '600';
+                    todayBtn.style.opacity = '1';
+                    todayBtn.style.cursor = 'pointer';
+                    todayBtn.disabled = false;
+                }
+                
+                // 禁用未来日期的导航
+                nextDateBtn.disabled = this.state.currentDate >= today;
+            }
+            
+            renderActivities() {
+                const container = document.getElementById('activitiesGrid');
+                const activities = this.state.activities;
+                
+                container.innerHTML = activities.map(activity => {
+                    const isActive = this.state.currentActivity?.name === activity.name;
+                    const isTracking = isActive && this.state.timerRunning;
+                    
+                    const todayTime = activity.dailyTime[this.state.currentDate] || 0;
+                    let displayTime = todayTime;
+                    
+                    if (isActive && this.state.timerRunning) {
+                        displayTime += (Date.now() - this.state.startTime + this.state.elapsedTime);
+                    }
+                    
+                    const timeStr = this.formatTime(displayTime, false);
+                    
+                    return `
+                        <div class="activity-card ${isActive ? 'active' : ''} ${isTracking ? 'tracking' : ''}" 
+                             data-name="${activity.name}"
+                             style="${isActive ? `background: ${activity.color};` : ''}">
+                            <div class="activity-icon">${activity.icon}</div>
+                            <div class="activity-name">${activity.name}</div>
+                            <div class="activity-time">${timeStr}</div>
+                        </div>
+                    `;
+                }).join('');
+            }
+            
+            renderStats() {
+                const container = document.getElementById('statsList');
+                const activities = this.state.activities
+                    .filter(a => (a.dailyTime[this.state.currentDate] || 0) > 0)
+                    .sort((a, b) => (b.dailyTime[this.state.currentDate] || 0) - (a.dailyTime[this.state.currentDate] || 0));
+                
+                if (activities.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-icon">📊</div>
+                            <div>今天还没有记录</div>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                container.innerHTML = activities.map(activity => {
+                    const time = activity.dailyTime[this.state.currentDate] || 0;
+                    const timeStr = this.formatTime(time, true);
+                    
+                    return `
+                        <div class="stat-item" style="border-color: ${activity.color}">
+                            <div class="stat-info">
+                                <div class="activity-icon" style="font-size: 1.2rem;">${activity.icon}</div>
+                                <div class="stat-name">${activity.name}</div>
+                            </div>
+                            <div class="stat-time">${timeStr}</div>
+                        </div>
+                    `;
+                }).join('');
+            }
+            
+            // 选择活动
+            selectActivity(activity) {
+                // 如果正在计时，先保存当前活动时间
+                if (this.state.timerRunning && this.state.currentActivity) {
+                    const currentTime = Date.now() - this.state.startTime + this.state.elapsedTime;
+                    this.state.currentActivity.dailyTime[this.state.currentDate] = 
+                        (this.state.currentActivity.dailyTime[this.state.currentDate] || 0) + currentTime;
+                    this.saveData();
+                    this.renderStats();
+                }
+                
+                // 切换活动
+                this.state.currentActivity = activity;
+                this.state.elapsedTime = 0;
+                this.state.startTime = this.state.timerRunning ? Date.now() : null;
+                
+                this.renderActivities();
+                this.updateUI();
+                
+                if (this.state.timerRunning) {
+                    this.startTimerInterval();
+                }
+            }
+            
+            // 开始计时
+            startTimer() {
+                if (!this.state.currentActivity) {
+                    // 如果没有选择活动，选择第一个活动
+                    if (this.state.activities.length > 0) {
+                        this.selectActivity(this.state.activities[0]);
+                    } else {
+                        return;
+                    }
+                }
+                
+                this.state.timerRunning = true;
+                this.state.startTime = Date.now();
+                
+                this.startTimerInterval();
+                this.updateUI();
+                document.getElementById('timerStatus').textContent = '计时中...';
+                this.renderActivities();
+            }
+            
+            // 暂停计时
+            pauseTimer() {
+                if (!this.state.timerRunning) return;
+                
+                const currentTime = Date.now() - this.state.startTime;
+                this.state.elapsedTime += currentTime;
+                
+                this.state.timerRunning = false;
+                clearInterval(this.state.timerInterval);
+                this.state.timerInterval = null;
+                
+                this.updateUI();
+                document.getElementById('timerStatus').textContent = '已暂停';
+                
+                if (this.state.currentActivity) {
+                    this.state.currentActivity.dailyTime[this.state.currentDate] = 
+                        (this.state.currentActivity.dailyTime[this.state.currentDate] || 0) + currentTime;
+                    this.saveData();
+                    this.renderStats();
+                    this.renderActivities();
+                }
+            }
+            
+            // 停止计时
+            stopTimer() {
+                if (!this.state.currentActivity) return;
+                
+                if (this.state.timerRunning) {
+                    const currentTime = Date.now() - this.state.startTime;
+                    this.state.currentActivity.dailyTime[this.state.currentDate] = 
+                        (this.state.currentActivity.dailyTime[this.state.currentDate] || 0) + currentTime + this.state.elapsedTime;
+                    clearInterval(this.state.timerInterval);
+                } else if (this.state.elapsedTime > 0) {
+                    this.state.currentActivity.dailyTime[this.state.currentDate] = 
+                        (this.state.currentActivity.dailyTime[this.state.currentDate] || 0) + this.state.elapsedTime;
+                }
+                
+                this.state.timerRunning = false;
+                this.state.currentActivity = null;
+                this.state.startTime = null;
+                this.state.elapsedTime = 0;
+                this.state.timerInterval = null;
+                
+                this.updateUI();
+                this.render();
+                document.getElementById('timerStatus').textContent = '已停止';
+                this.saveData();
+            }
+            
+            startTimerInterval() {
+                if (this.state.timerInterval) {
+                    clearInterval(this.state.timerInterval);
+                }
+                
+                this.state.timerInterval = setInterval(() => {
+                    this.updateTimerDisplay();
+                }, 100);
+            }
+            
+            updateTimerDisplay() {
+                let time = this.state.elapsedTime;
+                
+                if (this.state.timerRunning && this.state.startTime) {
+                    time += Date.now() - this.state.startTime;
+                }
+                
+                const timeStr = this.formatTime(time, true);
+                document.getElementById('timerDisplay').textContent = timeStr;
+                
+                // 更新活动卡片显示
+                this.renderActivities();
+            }
+            
+            formatTime(ms, showHours = false) {
+                const totalSeconds = Math.floor(ms / 1000);
+                const hours = Math.floor(totalSeconds / 3600);
+                const minutes = Math.floor((totalSeconds % 3600) / 60);
+                const seconds = totalSeconds % 60;
+                
+                if (showHours || hours > 0) {
+                    return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                } else {
+                    return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                }
+            }
+            
+            updateUI() {
+                const startBtn = document.getElementById('startBtn');
+                const pauseBtn = document.getElementById('pauseBtn');
+                const stopBtn = document.getElementById('stopBtn');
+                const currentActivityEl = document.getElementById('currentActivity');
+                
+                // 更新当前活动显示
+                if (this.state.currentActivity) {
+                    currentActivityEl.innerHTML = `
+                        <span style="color: ${this.state.currentActivity.color}">
+                            ${this.state.currentActivity.icon} ${this.state.currentActivity.name}
+                        </span>
+                    `;
+                } else {
+                    currentActivityEl.textContent = '请选择活动';
+                }
+                
+                // 更新按钮状态
+                if (!this.state.currentActivity) {
+                    startBtn.disabled = true;
+                    pauseBtn.disabled = true;
+                    stopBtn.disabled = true;
+                } else if (this.state.timerRunning) {
+                    startBtn.disabled = true;
+                    pauseBtn.disabled = false;
+                    stopBtn.disabled = false;
+                } else {
+                    startBtn.disabled = false;
+                    pauseBtn.disabled = true;
+                    stopBtn.disabled = false;
+                }
+            }
+            
+            // 切换日期
+            changeDate(delta) {
+                const date = new Date(this.state.currentDate);
+                date.setDate(date.getDate() + delta);
+                const newDate = this.formatDateToYYYYMMDD(date);
+                
+                // 不能导航到未来
+                if (newDate > this.getTodayDate()) return;
+                
+                // 停止当前计时
+                if (this.state.timerRunning) {
+                    this.stopTimer();
+                }
+                
+                // 切换日期
+                this.state.currentDate = newDate;
+                this.updateCurrentDateTimes();
+                this.updateDateDisplay();
+                this.render();
+            }
+            
+            // 格式化日期为YYYY-MM-DD
+            formatDateToYYYYMMDD(date) {
+                const year = date.getFullYear();
+                const month = String(date.getMonth() + 1).padStart(2, '0');
+                const day = String(date.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            }
+            
+            // 跳转到今天
+            jumpToToday() {
+                const today = this.getTodayDate();
+                
+                // 如果已经在今天，不执行任何操作
+                if (this.state.currentDate === today) return;
+                
+                // 停止当前计时
+                if (this.state.timerRunning) {
+                    this.stopTimer();
+                }
+                
+                // 跳转到今天
+                this.state.currentDate = today;
+                this.updateCurrentDateTimes();
+                this.updateDateDisplay();
+                this.render();
+                
+                console.log('已跳转到今天');
+            }
+            
+            // 重置当前日数据
+            resetCurrentDay() {
+                const dateDisplay = this.formatDateDisplay(this.state.currentDate);
+                if (!confirm(`确定要重置 ${dateDisplay} 的所有记录吗？`)) return;
+                
+                this.state.activities.forEach(activity => {
+                    activity.dailyTime[this.state.currentDate] = 0;
+                });
+                
+                // 停止计时
+                if (this.state.timerRunning) {
+                    this.stopTimer();
+                }
+                
+                this.saveData();
+                this.render();
+            }
+            
+            // 重置所有数据
+            resetAllData() {
+                if (!confirm('确定要重置所有数据吗？此操作不可撤销！')) return;
+                
+                // 重置状态
+                this.state.activities = this.defaultActivities.map(activity => ({
+                    ...activity,
+                    totalTime: 0,
+                    dailyTime: {}
+                }));
+                
+                this.state.currentActivity = null;
+                this.state.timerRunning = false;
+                this.state.startTime = null;
+                this.state.elapsedTime = 0;
+                
+                if (this.state.timerInterval) {
+                    clearInterval(this.state.timerInterval);
+                    this.state.timerInterval = null;
+                }
+                
+                // 清除本地存储
+                localStorage.removeItem('timeTrackerData');
+                
+                // 关闭设置菜单
+                this.toggleSettingsMenu();
+                
+                // 重新渲染
+                this.updateCurrentDateTimes();
+                this.render();
+                
+                alert('所有数据已重置！');
+            }
+            
+            // 导出数据
+            exportData() {
+                const data = {
+                    exportDate: new Date().toISOString(),
+                    activities: this.state.activities.map(activity => ({
+                        name: activity.name,
+                        totalTime: activity.totalTime,
+                        dailyTime: activity.dailyTime
+                    }))
+                };
+                
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `time-tracker-backup-${this.getTodayDate()}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                
+                alert('数据已导出为JSON文件！');
+            }
+            
+            // 备份数据
+            backupData() {
+                this.exportData();
+                this.toggleSettingsMenu();
+            }
+            
+            // 恢复数据
+            restoreData() {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = '.json';
+                
+                input.onchange = (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        try {
+                            const data = JSON.parse(event.target.result);
+                            
+                            if (!confirm('恢复数据将覆盖当前数据，确定继续吗？')) return;
+                            
+                            // 恢复活动数据
+                            if (data.activities) {
+                                // 清空现有数据
+                                this.state.activities = [];
+                                
+                                data.activities.forEach(savedActivity => {
+                                    this.state.activities.push({
+                                        name: savedActivity.name,
+                                        icon: savedActivity.icon || "📝",
+                                        color: savedActivity.color || "#4a6cf7",
+                                        totalTime: savedActivity.totalTime || 0,
+                                        dailyTime: savedActivity.dailyTime || {}
+                                    });
+                                });
+                            }
+                            
+                            // 保存到本地存储
+                            this.saveData();
+                            this.toggleSettingsMenu();
+                            this.render();
+                            
+                            alert('数据恢复成功！');
+                        } catch (error) {
+                            alert('恢复数据失败：文件格式不正确');
+                        }
+                    };
+                    reader.readAsText(file);
+                };
+                
+                input.click();
+            }
+            
+            // 清除旧数据
+            clearOldData() {
+                const thirtyDaysAgo = new Date();
+                thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+                const cutoffDate = this.formatDateToYYYYMMDD(thirtyDaysAgo);
+                
+                let clearedCount = 0;
+                
+                this.state.activities.forEach(activity => {
+                    Object.keys(activity.dailyTime).forEach(date => {
+                        if (date < cutoffDate) {
+                            delete activity.dailyTime[date];
+                            clearedCount++;
+                        }
+                    });
+                });
+                
+                this.saveData();
+                this.toggleSettingsMenu();
+                this.render();
+                
+                alert(`已清除 ${clearedCount} 条30天前的记录！`);
+            }
+            
+            // 添加活动
+            showAddModal() {
+                document.getElementById('addModal').style.display = 'flex';
+                document.getElementById('activityNameInput').value = '';
+                document.getElementById('activityNameInput').focus();
+            }
+            
+            hideAddModal() {
+                document.getElementById('addModal').style.display = 'none';
+                document.getElementById('activityNameInput').blur();
+            }
+            
+            addActivity() {
+                const input = document.getElementById('activityNameInput');
+                const name = input.value.trim();
+                
+                if (!name) {
+                    alert('请输入活动名称');
+                    return;
+                }
+                
+                if (this.state.activities.some(a => a.name === name)) {
+                    alert('该活动已存在');
+                    return;
+                }
+                
+                const icons = ["🎯", "📝", "🎨", "🎵", "🍳", "🧹", "🛠️", "📖", "🎬", "🛌", "🚶", "🧘", "🎤", "🎪", "🚗", "🍽️"];
+                const colors = ['#4a6cf7', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4', '#ec4899', '#14b8a6', '#f97316', '#0ea5e9'];
+                
+                const newActivity = {
+                    name,
+                    icon: icons[Math.floor(Math.random() * icons.length)],
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    totalTime: 0,
+                    dailyTime: {}
+                };
+                
+                this.state.activities.push(newActivity);
+                this.updateCurrentDateTimes();
+                this.hideAddModal();
+                this.saveData();
+                this.render();
+                this.selectActivity(newActivity);
+            }
+            
+            // 切换设置菜单
+            toggleSettingsMenu() {
+                const menu = document.getElementById('settingsMenu');
+                const overlay = document.getElementById('settingsOverlay');
+                
+                if (menu.classList.contains('open')) {
+                    menu.classList.remove('open');
+                    overlay.classList.remove('show');
+                } else {
+                    menu.classList.add('open');
+                    overlay.classList.add('show');
+                }
+            }
+        }
+        
+        // 初始化应用
+        document.addEventListener('DOMContentLoaded', () => {
+            // 创建应用实例
+            window.timeTracker = new TimeTrackerApp();
+            
+            // PWA安装提示
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                // 可以在这里添加安装按钮
+            });
+            
+            // 页面加载完成后立即检查日期
+            setTimeout(() => {
+                console.log('页面加载完成，检查日期更新');
+                window.timeTracker.checkAndUpdateDate();
+            }, 1000);
+        });
+    </script>
+</body>
+</html>
